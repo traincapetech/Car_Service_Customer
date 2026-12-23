@@ -88,10 +88,10 @@ export default function Footer() {
         <div className="mt-12 pt-8 border-t border-slate-800 flex flex-col sm:flex-row items-center justify-between gap-4 text-[11px] text-slate-500">
           <p>© 2026 Addior Mechanics Pro Operating System. All rights reserved.</p>
           <div className="flex items-center gap-6">
-            <a href="#" className="hover:text-slate-300">Privacy Policy</a>
-            <a href="#" className="hover:text-slate-300">Terms of Service</a>
-            <a href="#" className="hover:text-slate-300">Warranty Guidelines</a>
-            <a href="#" className="hover:text-slate-300">Security Disclosures</a>
+            <a href="/privacy-policy" className="hover:text-slate-300">Privacy Policy</a>
+            <a href="/terms-of-service" className="hover:text-slate-300">Terms of Service</a>
+            <a href="/warranty-policy" className="hover:text-slate-300">Warranty Guidelines</a>
+            <a href="/security-disclosures" className="hover:text-slate-300">Security Disclosures</a>
           </div>
         </div>
       </div>

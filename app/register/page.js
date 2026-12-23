@@ -226,11 +226,11 @@ function RegisterFormContent() {
                   <span className="text-xs text-slate-600 leading-normal">
                     I agree to the{" "}
                     <span className="font-semibold text-slate-900 underline underline-offset-2">
-                      Terms of Service
+                      <Link href="/terms-of-service">Terms of Service</Link>
                     </span>{" "}
                     and{" "}
                     <span className="font-semibold text-slate-900 underline underline-offset-2">
-                      Privacy Policy
+                      <Link href="/privacy-policy">Privacy Policy</Link>
                     </span>
                     .
                   </span>
