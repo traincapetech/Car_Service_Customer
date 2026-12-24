@@ -70,8 +70,7 @@ function getVerificationBadge(status) {
 function WorkshopRegistryContent() {
   const router = useRouter();
   const searchParams = useSearchParams();
-  const { showSuccess, showError } = useToast();
-
+const { success: showSuccess, error: showError,} = useToast();
   // Read URL query state with safe defaults
   const initialSearch = searchParams.get("search") || "";
   const initialStatus = searchParams.get("status") || "ALL";
@@ -97,12 +96,12 @@ function WorkshopRegistryContent() {
   const [isLoading, setIsLoading] = useState(true);
   const [error, setError] = useState(null);
 
-  // Status Change Dialog State
-  const [statusModalOpen, setStatusModalOpen] = useState(false);
-  const [statusTargetWorkshop, setStatusTargetWorkshop] = useState(null);
-  const [statusTargetActive, setStatusTargetActive] = useState(false);
-  const [statusReason, setStatusReason] = useState("");
-  const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
+ // Workshop Action Dialog State
+const [statusModalOpen, setStatusModalOpen] = useState(false);
+const [statusTargetWorkshop, setStatusTargetWorkshop] = useState(null);
+const [workshopAction, setWorkshopAction] = useState(null);
+const [statusReason, setStatusReason] = useState("");
+const [isUpdatingStatus, setIsUpdatingStatus] = useState(false);
 
   const isSearching = search !== debouncedSearch;
 
@@ -319,42 +318,328 @@ function WorkshopRegistryContent() {
     });
   };
 
-  // Open Status Confirmation Modal
-  const openStatusDialog = (workshop, targetActive) => {
-    setStatusTargetWorkshop(workshop);
-    setStatusTargetActive(targetActive);
+  
+  // Workshop Action Configuration
+const workshopActionConfig = {
+  APPROVE: {
+    title: "Approve & Activate Workshop",
+    description:
+      "Approving this workshop will verify its application and activate its operational status. The workshop will become eligible to receive matching marketplace leads.",
+    confirmLabel: "Approve & Activate",
+    variant: "primary",
+    requiresReason: false,
+    successMessage: "approved and activated",
+    targetStatus: "VERIFIED / ACTIVE",
+  },
+
+  REJECT: {
+    title: "Reject Workshop Application",
+    description:
+      "Rejecting this application will prevent the workshop from receiving marketplace leads. The partner may be notified about the rejection.",
+    confirmLabel: "Reject Workshop",
+    variant: "danger",
+    requiresReason: true,
+    successMessage: "rejected",
+    targetStatus: "REJECTED / INACTIVE",
+  },
+
+  ACTIVATE: {
+    title: "Reactivate Workshop",
+    description:
+      "Reactivating this verified workshop will restore its operational status and eligibility for matching marketplace leads.",
+    confirmLabel: "Reactivate Workshop",
+    variant: "primary",
+    requiresReason: false,
+    successMessage: "reactivated",
+    targetStatus: "VERIFIED / ACTIVE",
+  },
+
+  DEACTIVATE: {
+    title: "Deactivate Workshop",
+    description:
+      "Deactivating this workshop will exclude it from receiving new marketplace leads. Existing historical records, wallet balances and completed jobs will remain unchanged.",
+    confirmLabel: "Deactivate Workshop",
+    variant: "danger",
+    requiresReason: true,
+    successMessage: "deactivated",
+    targetStatus: "VERIFIED / INACTIVE",
+  },
+
+  SUSPEND: {
+    title: "Suspend Workshop",
+    description:
+      "Suspending this workshop will change its verification status to suspended and deactivate its operational status.",
+    confirmLabel: "Suspend Workshop",
+    variant: "danger",
+    requiresReason: true,
+    successMessage: "suspended",
+    targetStatus: "SUSPENDED / INACTIVE",
+  },
+
+  REACTIVATE: {
+    title: "Reactivate Suspended Workshop",
+    description:
+      "Reactivating this suspended workshop will restore its verified and active status.",
+    confirmLabel: "Reactivate Workshop",
+    variant: "primary",
+    requiresReason: false,
+    successMessage: "reactivated",
+    targetStatus: "VERIFIED / ACTIVE",
+  },
+};
+
+const currentActionConfig =
+  workshopActionConfig[workshopAction] || null;
+
+// Open Workshop Action Dialog
+const openStatusDialog = (workshop, action) => {
+  if (!workshop || !workshopActionConfig[action]) {
+    return;
+  }
+
+  setStatusTargetWorkshop(workshop);
+  setWorkshopAction(action);
+  setStatusReason("");
+  setStatusModalOpen(true);
+};
+
+// Close Workshop Action Dialog
+const closeStatusDialog = () => {
+  if (isUpdatingStatus) return;
+
+  setStatusModalOpen(false);
+  setStatusTargetWorkshop(null);
+  setWorkshopAction(null);
+  setStatusReason("");
+};
+
+// Confirm Workshop Action
+const handleConfirmStatusChange = async () => {
+  if (
+    !statusTargetWorkshop ||
+    !workshopAction ||
+    !currentActionConfig ||
+    isUpdatingStatus
+  ) {
+    return;
+  }
+
+  const reason = statusReason.trim();
+
+  if (currentActionConfig.requiresReason && !reason) {
+    showError("Please provide a reason for this action.");
+    return;
+  }
+
+  if (reason.length > 500) {
+    showError("Reason cannot exceed 500 characters.");
+    return;
+  }
+
+  const workshopId = statusTargetWorkshop.id;
+  const workshopName = statusTargetWorkshop.businessName;
+
+  setIsUpdatingStatus(true);
+
+  try {
+    switch (workshopAction) {
+      case "APPROVE":
+        await adminApi.approveWorkshop(workshopId);
+        break;
+
+      case "REJECT":
+        await adminApi.rejectWorkshop(
+          workshopId,
+          reason
+        );
+        break;
+
+      case "ACTIVATE":
+        await adminApi.updateWorkshopStatus(
+          workshopId,
+          true,
+          "Reactivated by administrator"
+        );
+        break;
+
+      case "DEACTIVATE":
+        await adminApi.updateWorkshopStatus(
+          workshopId,
+          false,
+          reason
+        );
+        break;
+
+      case "SUSPEND":
+        await adminApi.suspendWorkshop(
+          workshopId,
+          reason
+        );
+        break;
+
+      case "REACTIVATE":
+        await adminApi.reactivateWorkshop(
+          workshopId
+        );
+        break;
+
+      default:
+        throw new Error("Invalid workshop action.");
+    }
+
+    showSuccess(
+      `Workshop "${workshopName}" ${currentActionConfig.successMessage} successfully.`
+    );
+
+    setStatusModalOpen(false);
+    setStatusTargetWorkshop(null);
+    setWorkshopAction(null);
     setStatusReason("");
-    setStatusModalOpen(true);
-  };
 
-  // Confirm Status Change
-  const handleConfirmStatusChange = async () => {
-    if (!statusTargetWorkshop) return;
-    if (!statusTargetActive && (!statusReason || !statusReason.trim())) {
-      showError("A reason is required to deactivate or suspend a workshop.");
-      return;
-    }
+    await fetchWorkshops();
 
-    setIsUpdatingStatus(true);
-    try {
-      await adminApi.updateWorkshopStatus(
-        statusTargetWorkshop.id,
-        statusTargetActive,
-        statusReason.trim()
+  } catch (err) {
+    console.error("Workshop action failed:", err);
+
+    const errorMessage =
+      err?.response?.data?.message ||
+      err?.message ||
+      "Failed to update workshop. Please try again.";
+
+    showError(errorMessage);
+
+  } finally {
+    setIsUpdatingStatus(false);
+  }
+};
+
+// Render Workshop Actions Based on Verification Status
+const renderWorkshopActions = (ws) => {
+  const verificationStatus = ws.verificationStatus;
+  const isActive = ws.isActive === true;
+
+  const positiveButtonClass =
+    "text-xs h-7 px-2 text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700";
+
+  const negativeButtonClass =
+    "text-xs h-7 px-2 text-rose-600 hover:bg-rose-50 hover:text-rose-700";
+
+  const warningButtonClass =
+    "text-xs h-7 px-2 text-amber-600 hover:bg-amber-50 hover:text-amber-700";
+
+  switch (verificationStatus) {
+    case "PENDING":
+      return (
+        <>
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={isUpdatingStatus}
+            onClick={() =>
+              openStatusDialog(ws, "APPROVE")
+            }
+            className={positiveButtonClass}
+          >
+            <ShieldCheck className="w-3.5 h-3.5 mr-1" />
+            Approve & Activate
+          </Button>
+
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={isUpdatingStatus}
+            onClick={() =>
+              openStatusDialog(ws, "REJECT")
+            }
+            className={negativeButtonClass}
+          >
+            Reject
+          </Button>
+        </>
       );
-      showSuccess(
-        `Workshop "${statusTargetWorkshop.businessName}" ${
-          statusTargetActive ? "activated" : "deactivated"
-        } successfully.`
+
+    case "VERIFIED":
+      return (
+        <>
+          {isActive ? (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isUpdatingStatus}
+              onClick={() =>
+                openStatusDialog(ws, "DEACTIVATE")
+              }
+              className={negativeButtonClass}
+            >
+              Deactivate
+            </Button>
+          ) : (
+            <Button
+              variant="ghost"
+              size="sm"
+              disabled={isUpdatingStatus}
+              onClick={() =>
+                openStatusDialog(ws, "ACTIVATE")
+              }
+              className={positiveButtonClass}
+            >
+              Reactivate
+            </Button>
+          )}
+
+          <Button
+            variant="ghost"
+            size="sm"
+            disabled={isUpdatingStatus}
+            onClick={() =>
+              openStatusDialog(ws, "SUSPEND")
+            }
+            className={warningButtonClass}
+          >
+            <ShieldAlert className="w-3.5 h-3.5 mr-1" />
+            Suspend
+          </Button>
+        </>
       );
-      setStatusModalOpen(false);
-      fetchWorkshops();
-    } catch (err) {
-      showError(err.message || "Failed to update workshop status.");
-    } finally {
-      setIsUpdatingStatus(false);
-    }
-  };
+
+    case "SUSPENDED":
+      return (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={isUpdatingStatus}
+          onClick={() =>
+            openStatusDialog(ws, "REACTIVATE")
+          }
+          className={positiveButtonClass}
+        >
+          Reactivate
+        </Button>
+      );
+
+    case "REJECTED":
+      return (
+        <Button
+          variant="ghost"
+          size="sm"
+          disabled={isUpdatingStatus}
+          onClick={() =>
+            openStatusDialog(ws, "APPROVE")
+          }
+          className={positiveButtonClass}
+        >
+          Review & Approve
+        </Button>
+      );
+
+    default:
+      return (
+        <span className="text-xs text-slate-400">
+          No actions available
+        </span>
+      );
+  }
+};
 
   // Pagination calculation
   const totalElements = data?.totalElements || 0;
@@ -723,28 +1008,24 @@ function WorkshopRegistryContent() {
                       </td>
 
                       {/* Actions */}
-                      <td className="py-3.5 px-4 text-right">
-                        <div className="flex items-center justify-end gap-1.5">
-                          <Button
-                            variant="ghost"
-                            size="sm"
-                            onClick={() => openStatusDialog(ws, !ws.isActive)}
-                            className={`text-xs h-7 px-2 ${
-                              ws.isActive
-                                ? "text-rose-600 hover:bg-rose-50 hover:text-rose-700"
-                                : "text-emerald-600 hover:bg-emerald-50 hover:text-emerald-700"
-                            }`}
-                          >
-                            {ws.isActive ? "Deactivate" : "Activate"}
-                          </Button>
-                          <Link href={`/admin/workshops/${ws.id}`}>
-                            <Button variant="outline" size="sm" className="text-xs h-7 px-2.5 flex items-center gap-1">
-                              <span>360°</span>
-                              <ChevronRight className="w-3 h-3 text-slate-400" />
-                            </Button>
-                          </Link>
-                        </div>
-                      </td>
+<td className="py-3.5 px-4 text-right">
+  <div className="flex flex-wrap items-center justify-end gap-1.5">
+
+    {renderWorkshopActions(ws)}
+
+    <Link href={`/admin/workshops/${ws.id}`}>
+      <Button
+        variant="outline"
+        size="sm"
+        className="text-xs h-7 px-2.5 flex items-center gap-1"
+      >
+        <span>360°</span>
+        <ChevronRight className="w-3 h-3 text-slate-400" />
+      </Button>
+    </Link>
+
+  </div>
+</td>
                     </tr>
                   ))}
                 </tbody>
@@ -796,29 +1077,29 @@ function WorkshopRegistryContent() {
                     </div>
                   </div>
 
-                  <div className="flex items-center justify-between pt-1">
-                    <span className="text-xs text-slate-400">Joined {formatDate(ws.createdAt)}</span>
-                    <div className="flex items-center gap-2">
-                      <Button
-                        variant="ghost"
-                        size="sm"
-                        onClick={() => openStatusDialog(ws, !ws.isActive)}
-                        className={`text-xs h-7 px-2 ${
-                          ws.isActive
-                            ? "text-rose-600 hover:bg-rose-50"
-                            : "text-emerald-600 hover:bg-emerald-50"
-                        }`}
-                      >
-                        {ws.isActive ? "Deactivate" : "Activate"}
-                      </Button>
-                      <Link href={`/admin/workshops/${ws.id}`}>
-                        <Button variant="outline" size="sm" className="text-xs h-7 px-3 flex items-center gap-1">
-                          <span>View 360°</span>
-                          <ChevronRight className="w-3 h-3" />
-                        </Button>
-                      </Link>
-                    </div>
-                  </div>
+                  <div className="flex flex-col sm:flex-row sm:items-center justify-between gap-2 pt-1">
+
+  <span className="text-xs text-slate-400">
+    Joined {formatDate(ws.createdAt)}
+  </span>
+
+  <div className="flex flex-wrap items-center gap-2">
+
+    {renderWorkshopActions(ws)}
+
+    <Link href={`/admin/workshops/${ws.id}`}>
+      <Button
+        variant="outline"
+        size="sm"
+        className="text-xs h-7 px-3 flex items-center gap-1"
+      >
+        <span>View 360°</span>
+        <ChevronRight className="w-3 h-3" />
+      </Button>
+    </Link>
+
+  </div>
+</div>
                 </div>
               ))}
             </div>
@@ -917,58 +1198,159 @@ function WorkshopRegistryContent() {
       </div>
 
       {/* Confirmation Dialog for Status Changes */}
-      <ConfirmDialog
-        isOpen={statusModalOpen}
-        onClose={() => !isUpdatingStatus && setStatusModalOpen(false)}
-        onConfirm={handleConfirmStatusChange}
-        title={statusTargetActive ? "Activate Workshop" : "Deactivate Workshop"}
-        description={
-          statusTargetActive
-            ? "Activating this workshop will restore its eligibility in the marketplace dispatch engine."
-            : "Deactivating this workshop will exclude it from receiving new marketplace leads. Existing historical records, wallet balances, and completed jobs remain safe and immutable."
-        }
-        confirmLabel={statusTargetActive ? "Activate Workshop" : "Deactivate Workshop"}
-        confirmVariant={statusTargetActive ? "primary" : "danger"}
-        isLoading={isUpdatingStatus}
-      >
-        {statusTargetWorkshop && (
-          <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs">
-            <div>
-              <span className="text-slate-400 block font-medium">Workshop</span>
-              <span className="font-bold text-slate-900">{statusTargetWorkshop.businessName}</span>
-            </div>
-            <div className="flex items-center justify-between">
-              <div>
-                <span className="text-slate-400 block font-medium">Current Status</span>
-                <span className="font-semibold text-slate-700">
-                  {statusTargetWorkshop.isActive ? "ACTIVE" : "INACTIVE"}
-                </span>
-              </div>
-              <div>
-                <span className="text-slate-400 block font-medium">New Status</span>
-                <span className={`font-bold ${statusTargetActive ? "text-emerald-600" : "text-rose-600"}`}>
-                  {statusTargetActive ? "ACTIVE" : "INACTIVE"}
-                </span>
-              </div>
-            </div>
+<ConfirmDialog
+  isOpen={statusModalOpen}
+  onClose={closeStatusDialog}
+  onConfirm={handleConfirmStatusChange}
+  title={
+    currentActionConfig?.title ||
+    "Update Workshop"
+  }
+  description={
+    currentActionConfig?.description ||
+    "Confirm the selected workshop action."
+  }
+  confirmLabel={
+    currentActionConfig?.confirmLabel ||
+    "Confirm"
+  }
+  confirmVariant={
+    currentActionConfig?.variant ||
+    "primary"
+  }
+  isLoading={isUpdatingStatus}
+>
+  {statusTargetWorkshop && currentActionConfig && (
+    <div className="space-y-3 bg-slate-50 border border-slate-200 rounded-lg p-3 text-xs">
 
-            {!statusTargetActive && (
-              <div className="pt-2 border-t border-slate-200">
-                <label className="block font-semibold text-slate-700 mb-1">
-                  Reason for Deactivation <span className="text-rose-500">*</span>
-                </label>
-                <textarea
-                  rows={3}
-                  value={statusReason}
-                  onChange={(e) => setStatusReason(e.target.value)}
-                  placeholder="Provide audit rationale (e.g., SLA violation, partner request, quality inspection failure)..."
-                  className="w-full p-2 border border-slate-300 rounded bg-white text-slate-900 text-xs focus:ring-2 focus:ring-rose-500/20 focus:border-rose-500"
-                />
-              </div>
-            )}
+      {/* Workshop Name */}
+      <div>
+        <span className="text-slate-400 block font-medium">
+          Workshop
+        </span>
+
+        <span className="font-bold text-slate-900">
+          {statusTargetWorkshop.businessName}
+        </span>
+
+        <span className="block text-slate-400 mt-0.5">
+          Workshop ID: #{statusTargetWorkshop.id}
+        </span>
+      </div>
+
+      {/* Current Status */}
+      <div className="grid grid-cols-2 gap-3 pt-2 border-t border-slate-200">
+
+        <div>
+          <span className="text-slate-400 block font-medium mb-1">
+            Current Verification
+          </span>
+
+          {getVerificationBadge(
+            statusTargetWorkshop.verificationStatus
+          )}
+        </div>
+
+        <div>
+          <span className="text-slate-400 block font-medium mb-1">
+            Operational Status
+          </span>
+
+          {statusTargetWorkshop.isActive ? (
+            <Badge variant="success" size="sm" dot>
+              Active
+            </Badge>
+          ) : (
+            <Badge variant="danger" size="sm" dot>
+              Inactive
+            </Badge>
+          )}
+        </div>
+
+      </div>
+
+      {/* Target Status */}
+      <div className="pt-2 border-t border-slate-200">
+
+        <span className="text-slate-400 block font-medium mb-1">
+          Status After Confirmation
+        </span>
+
+        <span
+          className={`font-bold ${
+            currentActionConfig.variant === "danger"
+              ? "text-rose-600"
+              : "text-emerald-600"
+          }`}
+        >
+          {currentActionConfig.targetStatus}
+        </span>
+
+      </div>
+
+      {/* Approval Information */}
+      {workshopAction === "APPROVE" && (
+        <div className="flex items-start gap-2 p-2.5 rounded-lg bg-emerald-50 border border-emerald-200">
+
+          <ShieldCheck className="w-4 h-4 text-emerald-600 shrink-0 mt-0.5" />
+
+          <div>
+            <p className="font-semibold text-emerald-800">
+              Marketplace Access
+            </p>
+
+            <p className="text-emerald-700 mt-1 leading-relaxed">
+              This workshop will become verified and active.
+              It will be eligible to receive service requests
+              based on its location, coverage radius and
+              supported services.
+            </p>
           </div>
-        )}
-      </ConfirmDialog>
+
+        </div>
+      )}
+
+      {/* Mandatory Action Reason */}
+      {currentActionConfig.requiresReason && (
+        <div className="pt-2 border-t border-slate-200">
+
+          <label className="block font-semibold text-slate-700 mb-1">
+            Reason for this action
+            <span className="text-rose-500 ml-1">
+              *
+            </span>
+          </label>
+
+          <textarea
+            rows={3}
+            value={statusReason}
+            maxLength={500}
+            disabled={isUpdatingStatus}
+            onChange={(e) =>
+              setStatusReason(e.target.value)
+            }
+            placeholder="Provide a clear administrative reason for this action..."
+            className="w-full p-2.5 border border-slate-300 rounded-lg bg-white text-slate-900 text-xs focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 resize-none disabled:opacity-60"
+          />
+
+          <div className="flex items-center justify-between mt-1">
+
+            <span className="text-[10px] text-slate-400">
+              This reason will be recorded for auditing.
+            </span>
+
+            <span className="text-[10px] text-slate-400">
+              {statusReason.length}/500
+            </span>
+
+          </div>
+
+        </div>
+      )}
+
+    </div>
+  )}
+</ConfirmDialog>
     </div>
   );
 }
