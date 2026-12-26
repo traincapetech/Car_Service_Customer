@@ -59,39 +59,39 @@ function TrackingContent() {
       setError(null);
       try {
         if (queryBookingId) {
-          const data = await marketplaceApi.getCustomerTracking({ bookingId: queryBookingId });
+          const data = await marketplaceApi.getCustomerTracking({
+            bookingId: queryBookingId,
+          });
           if (isMounted && data) {
             setSelectedJob(data);
             setTrackingList([data]);
           }
         } else if (queryRequestId) {
-          const data = await marketplaceApi.getCustomerTracking({ requestId: queryRequestId });
+          const data = await marketplaceApi.getCustomerTracking({
+            requestId: queryRequestId,
+          });
           if (isMounted && data) {
             setSelectedJob(data);
             setTrackingList([data]);
           }
         } else {
-          // Fetch active jobs
-          try {
-            const data = await marketplaceApi.getCustomerTracking();
-            if (isMounted && data) {
-              const list = Array.isArray(data) ? data : [data];
-              setTrackingList(list);
-              if (list.length > 0) {
-                setSelectedJob(list[0]);
-              }
-            }
-          } catch {
-            if (isMounted) {
-              setTrackingList([]);
-              setSelectedJob(null);
-            }
+          // Fetch all active repair jobs
+          const data = await marketplaceApi.getCustomerTracking();
+
+          if (isMounted) {
+            const list = Array.isArray(data) ? data : data ? [data] : [];
+
+            setTrackingList(list);
+            setSelectedJob(list[0] || null);
           }
         }
       } catch (err) {
         if (isMounted) {
           console.warn("Failed to load vehicle telemetry:", err?.message);
-          setError(err?.message || "Failed to load vehicle telemetry and tracking details.");
+          setError(
+            err?.message ||
+              "Failed to load vehicle telemetry and tracking details.",
+          );
           setSelectedJob(null);
           setTrackingList([]);
         }
@@ -114,12 +114,15 @@ function TrackingContent() {
     setIsCancelling(true);
     try {
       if (selectedJob.bookingId) {
-        const response = await fetch(`/api/v1/bookings/${selectedJob.bookingId}/cancel`, {
-          method: "PUT",
-          headers: {
-            Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+        const response = await fetch(
+          `/api/v1/bookings/${selectedJob.bookingId}/cancel`,
+          {
+            method: "PUT",
+            headers: {
+              Authorization: `Bearer ${localStorage.getItem("token") || ""}`,
+            },
           },
-        });
+        );
         const res = await response.json();
         if (!res.success) {
           throw new Error(res.message || "Failed to cancel booking");
@@ -127,7 +130,9 @@ function TrackingContent() {
       } else if (selectedJob.serviceRequestId) {
         await marketplaceApi.cancelServiceRequest(selectedJob.serviceRequestId);
       }
-      toast.success("Service cancelled successfully. Any workshop holds have been refunded.");
+      toast.success(
+        "Service cancelled successfully. Any workshop holds have been refunded.",
+      );
       setShowCancelModal(false);
       triggerRefresh();
     } catch (err) {
@@ -138,20 +143,57 @@ function TrackingContent() {
   };
 
   const STAGES = [
-    { step: 1, key: "ASSIGNED", label: "Booking Placed", desc: "Finding authorized service center" },
-    { step: 2, key: "CONFIRMED", label: "Confirmed", desc: "Bay and technician scheduled" },
-    { step: 3, key: "VEHICLE_RECEIVED", label: "Vehicle Intake", desc: "Car checked in at workshop bay" },
-    { step: 4, key: "INSPECTION", label: "Inspection", desc: "Multi-point diagnostics & checkup" },
-    { step: 5, key: "WORK_IN_PROGRESS", label: "In Progress", desc: "Parts & maintenance underway" },
-    { step: 6, key: "READY_FOR_DELIVERY", label: "Quality Check", desc: "Washing, detailing & final test" },
-    { step: 7, key: "COMPLETED", label: "Completed", desc: "Vehicle ready for customer pickup" },
+    {
+      step: 1,
+      key: "ASSIGNED",
+      label: "Booking Placed",
+      desc: "Finding authorized service center",
+    },
+    {
+      step: 2,
+      key: "CONFIRMED",
+      label: "Confirmed",
+      desc: "Bay and technician scheduled",
+    },
+    {
+      step: 3,
+      key: "VEHICLE_RECEIVED",
+      label: "Vehicle Intake",
+      desc: "Car checked in at workshop bay",
+    },
+    {
+      step: 4,
+      key: "INSPECTION",
+      label: "Inspection",
+      desc: "Multi-point diagnostics & checkup",
+    },
+    {
+      step: 5,
+      key: "WORK_IN_PROGRESS",
+      label: "In Progress",
+      desc: "Parts & maintenance underway",
+    },
+    {
+      step: 6,
+      key: "READY_FOR_DELIVERY",
+      label: "Quality Check",
+      desc: "Washing, detailing & final test",
+    },
+    {
+      step: 7,
+      key: "COMPLETED",
+      label: "Completed",
+      desc: "Vehicle ready for customer pickup",
+    },
   ];
 
   if (isLoading) {
     return (
       <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
         <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-        <p className="text-gray-500 font-medium">Connecting to workshop bay telemetry...</p>
+        <p className="text-gray-500 font-medium">
+          Connecting to workshop bay telemetry...
+        </p>
       </div>
     );
   }
@@ -181,18 +223,19 @@ function TrackingContent() {
         }
         secondaryAction={
           <Link href="/bookings">
-            <Button variant="outline">
-              View Bookings History
-            </Button>
+            <Button variant="outline">View Bookings History</Button>
           </Link>
         }
       />
     );
   }
 
-  const currentStepNum = selectedJob.currentStep || selectedJob.stageNumber || 1;
-  const isCancelled = selectedJob.status === "CANCELLED" || selectedJob.jobStatus === "CANCELLED";
-  const isCompleted = selectedJob.status === "COMPLETED" || selectedJob.jobStatus === "COMPLETED";
+  const currentStepNum =
+    selectedJob.currentStep || selectedJob.stageNumber || 1;
+  const isCancelled =
+    selectedJob.status === "CANCELLED" || selectedJob.jobStatus === "CANCELLED";
+  const isCompleted =
+    selectedJob.status === "COMPLETED" || selectedJob.jobStatus === "COMPLETED";
 
   return (
     <div className="space-y-6">
@@ -204,9 +247,13 @@ function TrackingContent() {
               {selectedJob.friendlyStatusTitle || "Service Tracking"}
             </h2>
             {isCancelled ? (
-              <Badge variant="red" size="sm">Cancelled</Badge>
+              <Badge variant="red" size="sm">
+                Cancelled
+              </Badge>
             ) : isCompleted ? (
-              <Badge variant="green" size="sm">Service Completed</Badge>
+              <Badge variant="green" size="sm">
+                Service Completed
+              </Badge>
             ) : (
               <span className="inline-flex items-center gap-1.5 px-2.5 py-0.5 rounded-full text-xs font-semibold bg-emerald-100 text-emerald-800 dark:bg-emerald-900/40 dark:text-emerald-300">
                 <span className="w-2 h-2 rounded-full bg-emerald-500 animate-pulse" />
@@ -215,7 +262,8 @@ function TrackingContent() {
             )}
           </div>
           <p className="text-sm text-gray-500 dark:text-gray-400 mt-1">
-            {selectedJob.friendlyStatusDescription || "Your vehicle is progressing through authorized service bay stages."}
+            {selectedJob.friendlyStatusDescription ||
+              "Your vehicle is progressing through authorized service bay stages."}
           </p>
         </div>
 
@@ -246,7 +294,8 @@ function TrackingContent() {
       <Card className="p-6">
         <div className="mb-4 flex items-center justify-between">
           <span className="text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400">
-            Lifecycle Progress: Stage {isCancelled ? "Cancelled" : `${currentStepNum} of 7`}
+            Lifecycle Progress: Stage{" "}
+            {isCancelled ? "Cancelled" : `${currentStepNum} of 7`}
           </span>
           <span className="text-xs text-indigo-600 dark:text-indigo-400 font-medium">
             Ref: {selectedJob.bookingReference || selectedJob.requestReference}
@@ -259,7 +308,9 @@ function TrackingContent() {
             <div
               className={`h-full transition-all duration-500 ${isCancelled ? "bg-red-500" : "bg-indigo-600"}`}
               style={{
-                width: isCancelled ? "100%" : `${Math.min(100, Math.max(0, ((currentStepNum - 1) / (STAGES.length - 1)) * 100))}%`,
+                width: isCancelled
+                  ? "100%"
+                  : `${Math.min(100, Math.max(0, ((currentStepNum - 1) / (STAGES.length - 1)) * 100))}%`,
               }}
             />
           </div>
@@ -271,19 +322,28 @@ function TrackingContent() {
               const isFuture = !isCancelled && currentStepNum < s.step;
 
               return (
-                <div key={s.step} className="flex md:flex-col items-center md:text-center gap-3 md:gap-2">
+                <div
+                  key={s.step}
+                  className="flex md:flex-col items-center md:text-center gap-3 md:gap-2"
+                >
                   <div
                     className={`w-10 h-10 rounded-full flex items-center justify-center font-bold text-sm transition-all duration-300 shrink-0 ${
                       isPast
                         ? "bg-emerald-500 text-white shadow-md shadow-emerald-500/20"
                         : isCurrent
-                        ? "bg-indigo-600 text-white ring-4 ring-indigo-100 dark:ring-indigo-900/50 shadow-lg shadow-indigo-600/30 scale-105"
-                        : isCancelled
-                        ? "bg-gray-100 dark:bg-gray-800 text-gray-400 border border-gray-200 dark:border-gray-700"
-                        : "bg-gray-100 dark:bg-gray-800 text-gray-400 border border-gray-200 dark:border-gray-700"
+                          ? "bg-indigo-600 text-white ring-4 ring-indigo-100 dark:ring-indigo-900/50 shadow-lg shadow-indigo-600/30 scale-105"
+                          : isCancelled
+                            ? "bg-gray-100 dark:bg-gray-800 text-gray-400 border border-gray-200 dark:border-gray-700"
+                            : "bg-gray-100 dark:bg-gray-800 text-gray-400 border border-gray-200 dark:border-gray-700"
                     }`}
                   >
-                    {isPast ? <Check className="w-5 h-5" /> : isCancelled ? <XCircle className="w-5 h-5 text-red-500" /> : s.step}
+                    {isPast ? (
+                      <Check className="w-5 h-5" />
+                    ) : isCancelled ? (
+                      <XCircle className="w-5 h-5 text-red-500" />
+                    ) : (
+                      s.step
+                    )}
                   </div>
 
                   <div className="min-w-0">
@@ -292,8 +352,8 @@ function TrackingContent() {
                         isCurrent
                           ? "text-indigo-600 dark:text-indigo-400"
                           : isPast
-                          ? "text-gray-900 dark:text-gray-100"
-                          : "text-gray-500 dark:text-gray-400"
+                            ? "text-gray-900 dark:text-gray-100"
+                            : "text-gray-500 dark:text-gray-400"
                       }`}
                     >
                       {s.label}
@@ -316,7 +376,9 @@ function TrackingContent() {
           <CardHeader>
             <div className="flex items-center gap-2">
               <Building2 className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-              <h3 className="font-semibold text-gray-900 dark:text-white">Assigned Service Centre</h3>
+              <h3 className="font-semibold text-gray-900 dark:text-white">
+                Assigned Service Centre
+              </h3>
             </div>
           </CardHeader>
           <CardContent className="space-y-4">
@@ -325,32 +387,46 @@ function TrackingContent() {
                 <div className="p-3 bg-indigo-50/60 dark:bg-indigo-950/20 border border-indigo-100 dark:border-indigo-900/50 rounded-lg">
                   <div className="flex items-center justify-between">
                     <h4 className="font-bold text-gray-900 dark:text-white">
-                      {selectedJob.assignedWorkshopName || selectedJob.workshop?.name}
+                      {selectedJob.assignedWorkshopName ||
+                        selectedJob.workshop?.name}
                     </h4>
-                    <Badge variant="blue" size="sm">Verified Partner</Badge>
+                    <Badge variant="blue" size="sm">
+                      Verified Partner
+                    </Badge>
                   </div>
                   <div className="flex items-start gap-2 text-xs text-gray-600 dark:text-gray-300 mt-2">
                     <MapPin className="w-4 h-4 text-gray-400 shrink-0 mt-0.5" />
-                    <span>{selectedJob.assignedWorkshopAddress || selectedJob.workshop?.address || "Authorized Workshop Bay"}</span>
+                    <span>
+                      {selectedJob.assignedWorkshopAddress ||
+                        selectedJob.workshop?.address ||
+                        "Authorized Workshop Bay"}
+                    </span>
                   </div>
                 </div>
 
-                {(selectedJob.assignedWorkshopPhone || selectedJob.workshop?.phone) && (
+                {(selectedJob.assignedWorkshopPhone ||
+                  selectedJob.workshop?.phone) && (
                   <a
                     href={`tel:${selectedJob.assignedWorkshopPhone || selectedJob.workshop?.phone}`}
                     className="flex items-center justify-center gap-2 w-full py-2 px-4 rounded-lg bg-emerald-600 hover:bg-emerald-700 text-white font-medium text-sm transition-colors shadow-sm"
                   >
                     <Phone className="w-4 h-4" />
-                    Call Service Center ({selectedJob.assignedWorkshopPhone || selectedJob.workshop?.phone})
+                    Call Service Center (
+                    {selectedJob.assignedWorkshopPhone ||
+                      selectedJob.workshop?.phone}
+                    )
                   </a>
                 )}
               </div>
             ) : (
               <div className="text-center py-6 text-gray-500 dark:text-gray-400 text-sm">
                 <Clock className="w-8 h-8 mx-auto text-amber-500 mb-2 animate-pulse" />
-                <p className="font-medium text-gray-700 dark:text-gray-300">Matching Nearby Service Centres</p>
+                <p className="font-medium text-gray-700 dark:text-gray-300">
+                  Matching Nearby Service Centres
+                </p>
                 <p className="text-xs text-gray-500 mt-1">
-                  Our algorithm is securing the best certified workshop in your city. Details will unlock as soon as assigned.
+                  Our algorithm is securing the best certified workshop in your
+                  city. Details will unlock as soon as assigned.
                 </p>
               </div>
             )}
@@ -363,12 +439,15 @@ function TrackingContent() {
             <div className="flex items-center justify-between">
               <div className="flex items-center gap-2">
                 <Car className="w-5 h-5 text-indigo-600 dark:text-indigo-400" />
-                <h3 className="font-semibold text-gray-900 dark:text-white">Vehicle & Package Details</h3>
+                <h3 className="font-semibold text-gray-900 dark:text-white">
+                  Vehicle & Package Details
+                </h3>
               </div>
               {selectedJob.appointmentDate && (
                 <span className="flex items-center gap-1.5 text-xs text-gray-500 dark:text-gray-400">
                   <Calendar className="w-3.5 h-3.5" />
-                  {selectedJob.appointmentDate} ({selectedJob.appointmentTimeSlot || "Morning"})
+                  {selectedJob.appointmentDate} (
+                  {selectedJob.appointmentTimeSlot || "Morning"})
                 </span>
               )}
             </div>
@@ -377,10 +456,16 @@ function TrackingContent() {
             {selectedJob.vehicleSummary && (
               <div className="p-3 bg-gray-50 dark:bg-gray-700/50 rounded-lg flex items-center justify-between text-sm">
                 <div>
-                  <span className="text-xs font-semibold text-gray-500 uppercase">Registered Vehicle</span>
-                  <p className="font-bold text-gray-900 dark:text-white mt-0.5">{selectedJob.vehicleSummary}</p>
+                  <span className="text-xs font-semibold text-gray-500 uppercase">
+                    Registered Vehicle
+                  </span>
+                  <p className="font-bold text-gray-900 dark:text-white mt-0.5">
+                    {selectedJob.vehicleSummary}
+                  </p>
                 </div>
-                <Badge variant="gray" size="sm">Active Bay</Badge>
+                <Badge variant="gray" size="sm">
+                  Active Bay
+                </Badge>
               </div>
             )}
 
@@ -390,7 +475,10 @@ function TrackingContent() {
               </h4>
               <div className="divide-y divide-gray-100 dark:divide-gray-700 border border-gray-100 dark:border-gray-700 rounded-lg overflow-hidden">
                 {(selectedJob.services || []).map((s, idx) => (
-                  <div key={idx} className="p-3 flex items-center justify-between text-sm bg-white dark:bg-gray-800">
+                  <div
+                    key={idx}
+                    className="p-3 flex items-center justify-between text-sm bg-white dark:bg-gray-800"
+                  >
                     <div className="flex items-center gap-2">
                       <Wrench className="w-4 h-4 text-indigo-600" />
                       <span className="font-medium text-gray-800 dark:text-gray-200">
@@ -406,7 +494,9 @@ function TrackingContent() {
             </div>
 
             <div className="flex items-center justify-between pt-3 border-t border-gray-100 dark:border-gray-700">
-              <span className="text-sm font-medium text-gray-600 dark:text-gray-400">Total Authoritative Amount</span>
+              <span className="text-sm font-medium text-gray-600 dark:text-gray-400">
+                Total Authoritative Amount
+              </span>
               <span className="text-lg font-extrabold text-indigo-600 dark:text-indigo-400">
                 {formatPrice(selectedJob.totalAmount || 0)}
               </span>
@@ -426,7 +516,10 @@ function TrackingContent() {
               <h3 className="text-lg font-bold">Cancel Service Booking</h3>
             </div>
             <p className="text-sm text-gray-600 dark:text-gray-300">
-              Are you sure you want to cancel this booking? Because physical vehicle intake has not yet taken place, you are eligible for full cancellation. Any workshop acceptance fee will be automatically refunded.
+              Are you sure you want to cancel this booking? Because physical
+              vehicle intake has not yet taken place, you are eligible for full
+              cancellation. Any workshop acceptance fee will be automatically
+              refunded.
             </p>
             <div className="flex items-center justify-end gap-3 pt-2">
               <Button
@@ -469,7 +562,9 @@ export default function TrackingPage() {
         fallback={
           <div className="flex flex-col items-center justify-center min-h-[400px] space-y-4">
             <div className="w-10 h-10 border-4 border-indigo-600 border-t-transparent rounded-full animate-spin" />
-            <p className="text-gray-500 font-medium">Loading tracking details...</p>
+            <p className="text-gray-500 font-medium">
+              Loading tracking details...
+            </p>
           </div>
         }
       >
