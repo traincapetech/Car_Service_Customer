@@ -256,22 +256,36 @@ function MarketplaceContent() {
   };
 
   // Workshop Floor Job status updater
-  const handleUpdateJobStatus = async (jobId, newStatus, reason) => {
-    setUpdatingJobId(jobId);
-    try {
-      const updated = await marketplaceApi.updateJobStatus(jobId, {
-        status: newStatus,
-        cancellationReason: reason,
-      });
-      toast.success(`Job #${jobId} marked as ${newStatus.replace(/_/g, " ")}`);
-      setJobs((prev) => prev.map((j) => (j.id === jobId ? updated : j)));
-      loadMarketplaceData(true);
-    } catch (err) {
-      toast.error(err.message || "Failed to update job status");
-    } finally {
-      setUpdatingJobId(null);
-    }
-  };
+const handleUpdateJobStatus = async (jobId, newStatus, reason) => {
+  setUpdatingJobId(jobId);
+
+  try {
+    const updated = await marketplaceApi.updateJobStatus(
+      jobId,
+      newStatus,
+      reason || ""
+    );
+
+    toast.success(
+      `Job #${jobId} marked as ${newStatus.replace(/_/g, " ")}`
+    );
+
+    setJobs((prev) =>
+      prev.map((j) => (j.id === jobId ? updated : j))
+    );
+
+    loadMarketplaceData(true);
+
+  } catch (err) {
+    console.error("Job status update failed:", err);
+
+    toast.error(
+      err.message || "Failed to update job status"
+    );
+  } finally {
+    setUpdatingJobId(null);
+  }
+};
 
   // Active jobs count (floor states before terminal)
   const activeJobsCount = useMemo(() => {
