@@ -9,6 +9,7 @@ import {
   Clock,
   MapPin,
   Phone,
+  Mail,
   User,
   Wrench,
   CheckCircle2,
@@ -97,9 +98,37 @@ export default function WorkshopJobCard({
     description: job.statusDescription || "",
   };
 
-  const allowedTransitions = job.allowedTransitions || [];
-  const profile = job.customerProfile;
-  const isUnlocked = job.customerDetailsUnlocked;
+  const allowedTransitions = job.allowedNextStatuses || [];
+
+const profile = job.customer || null;
+
+const isUnlocked = Boolean(profile);
+
+const customerAddress = [
+  profile?.address,
+  profile?.city,
+  profile?.pincode,
+]
+  .filter(Boolean)
+  .join(", ");
+
+const requestedServices = Array.isArray(job.requestedServices)
+  ? job.requestedServices
+  : [];
+
+const totalAmount = job.totalAmount;
+
+const formatCurrency = (amount) => {
+  if (amount == null || !Number.isFinite(Number(amount))) {
+    return "—";
+  }
+
+  return new Intl.NumberFormat("en-IN", {
+    style: "currency",
+    currency: "INR",
+    maximumFractionDigits: 2,
+  }).format(Number(amount));
+};
 
   const handleTransitionClick = (nextStatus) => {
     if (nextStatus === "CANCELLED") {
@@ -143,11 +172,11 @@ export default function WorkshopJobCard({
             <Car className="w-4 h-4 text-slate-500" />
             <span>{job.vehicleSummary || "Registered Vehicle"}</span>
           </div>
-          {job.estimatedCost != null && (
-            <span className="font-bold text-slate-900 font-mono text-sm">
-              ₹{Number(job.estimatedCost).toLocaleString()}
-            </span>
-          )}
+          {totalAmount != null && (
+  <span className="font-bold text-slate-900 font-mono text-sm">
+    {formatCurrency(totalAmount)}
+  </span>
+)}
         </div>
       </div>
 
@@ -159,95 +188,181 @@ export default function WorkshopJobCard({
         </p>
 
         {/* Cancellation Reason if Cancelled */}
-        {job.status === "CANCELLED" && job.cancellationReason && (
+        {job.status === "CANCELLED" && job.notes && (
           <div className="p-3 rounded-xl bg-rose-50 border border-rose-200 text-xs text-rose-800 space-y-1">
             <span className="font-bold flex items-center gap-1">
               <ShieldAlert className="w-3.5 h-3.5 text-rose-600" />
               Reason for Cancellation:
             </span>
-            <p className="pl-4 italic">&ldquo;{job.cancellationReason}&rdquo;</p>
+            <p className="pl-4 italic" >&ldquo;{job.notes}&rdquo;</p>
           </div>
         )}
 
         {/* Unlocked Customer Information */}
-        <div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-2 text-xs">
-          <div className="flex items-center justify-between">
-            <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1">
-              <User className="w-3 h-3" />
-              Customer Contact
-            </span>
-            {isUnlocked && (
-              <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
-                Verified
-              </span>
-            )}
-          </div>
+<div className="p-3.5 rounded-xl bg-slate-50 border border-slate-100 space-y-3 text-xs">
 
-          <div className="space-y-1 text-slate-700">
-            <p className="font-bold text-slate-900">
-              {profile?.name || "Customer"}
-            </p>
+  <div className="flex items-center justify-between">
+    <span className="text-[10px] uppercase font-bold text-slate-400 flex items-center gap-1">
+      <User className="w-3 h-3" />
+      Customer Contact
+    </span>
 
-            {profile?.phone && (
-              <a
-                href={`tel:${profile.phone}`}
-                className="flex items-center gap-1.5 text-blue-600 hover:text-blue-700 font-semibold pt-0.5"
-              >
-                <Phone className="w-3.5 h-3.5 text-emerald-600" />
-                <span>{profile.phone}</span>
-              </a>
-            )}
+    {isUnlocked && (
+      <span className="text-[10px] font-bold text-emerald-600 bg-emerald-50 border border-emerald-200 px-1.5 py-0.5 rounded">
+        Unlocked
+      </span>
+    )}
+  </div>
 
-            {(profile?.address || job.city) && (
-              <p className="flex items-start gap-1.5 text-slate-500 text-[11px] pt-0.5">
-                <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
-                <span>{profile?.address || job.city}</span>
+  {isUnlocked ? (
+    <div className="space-y-2 text-slate-700">
+
+      {/* Customer Name */}
+      <p className="font-bold text-slate-900 text-sm">
+        {profile?.name || "Customer name unavailable"}
+      </p>
+
+      {/* Phone Number */}
+      {profile?.phone && (
+        <a
+          href={`tel:${profile.phone}`}
+          className="flex items-center gap-2 text-blue-600 hover:text-blue-700 font-semibold"
+        >
+          <Phone className="w-3.5 h-3.5 text-emerald-600 shrink-0" />
+          <span>{profile.phone}</span>
+        </a>
+      )}
+
+      {/* Email Address */}
+      {profile?.email && (
+        <a
+          href={`mailto:${profile.email}`}
+          className="flex items-center gap-2 text-blue-600 hover:text-blue-700 break-all"
+        >
+          <Mail className="w-3.5 h-3.5 text-slate-500 shrink-0" />
+          <span>{profile.email}</span>
+        </a>
+      )}
+
+      {/* Customer Address */}
+      {customerAddress && (
+        <div className="flex items-start gap-2 text-slate-600">
+          <MapPin className="w-3.5 h-3.5 text-slate-400 shrink-0 mt-0.5" />
+          <span className="leading-relaxed">
+            {customerAddress}
+          </span>
+        </div>
+      )}
+
+    </div>
+  ) : (
+    <p className="text-slate-500">
+      Customer contact details are currently unavailable.
+    </p>
+  )}
+</div>
+
+       {/* Schedule Timing */}
+{(job.preferredDate || job.preferredTimeSlot) && (
+  <div className="p-3 rounded-xl bg-blue-50/60 border border-blue-100 space-y-2">
+
+    <span className="text-[10px] uppercase font-bold text-blue-700 block">
+      Appointment Schedule
+    </span>
+
+    <div className="flex flex-wrap items-center gap-4 text-xs text-slate-700">
+
+      {job.preferredDate && (
+        <div className="flex items-center gap-1.5">
+          <Calendar className="w-4 h-4 text-blue-500" />
+
+          <span className="font-medium">
+            {new Date(
+              `${job.preferredDate}T00:00:00`
+            ).toLocaleDateString("en-IN", {
+              day: "numeric",
+              month: "short",
+              year: "numeric",
+            })}
+          </span>
+        </div>
+      )}
+
+      {job.preferredTimeSlot && (
+        <div className="flex items-center gap-1.5">
+          <Clock className="w-4 h-4 text-blue-500" />
+          <span className="font-medium">
+            {job.preferredTimeSlot}
+          </span>
+        </div>
+      )}
+
+    </div>
+  </div>
+)}
+
+       {/* Services List */}
+{requestedServices.length > 0 && (
+  <div className="space-y-2 pt-1">
+
+    <span className="text-[10px] uppercase font-bold text-slate-400 block">
+      Requested Services ({requestedServices.length})
+    </span>
+
+    <div className="space-y-2">
+
+      {requestedServices.map((svc, idx) => (
+        <div
+          key={svc.id ?? idx}
+          className="flex items-center justify-between gap-3 p-3 rounded-xl bg-slate-50 border border-slate-100"
+        >
+          <div className="flex items-start gap-2 min-w-0">
+
+            <Wrench className="w-4 h-4 text-blue-500 shrink-0 mt-0.5" />
+
+            <div className="min-w-0">
+              <p className="text-xs font-semibold text-slate-800">
+                {svc.serviceNameSnapshot || "Service name unavailable"}
               </p>
-            )}
+
+              {svc.basePriceSnapshot != null &&
+                svc.finalPriceSnapshot != null &&
+                Number(svc.basePriceSnapshot) >
+                  Number(svc.finalPriceSnapshot) && (
+                  <p className="text-[10px] text-slate-400 line-through mt-1">
+                    {formatCurrency(svc.basePriceSnapshot)}
+                  </p>
+                )}
+            </div>
+
           </div>
-        </div>
 
-        {/* Schedule Timing */}
-        <div className="flex items-center gap-4 text-xs text-slate-600">
-          {job.scheduledDate && (
-            <div className="flex items-center gap-1.5">
-              <Calendar className="w-3.5 h-3.5 text-slate-400" />
-              <span>{new Date(job.scheduledDate).toLocaleDateString()}</span>
-            </div>
-          )}
-          {job.timeSlot && (
-            <div className="flex items-center gap-1.5">
-              <Clock className="w-3.5 h-3.5 text-slate-400" />
-              <span>{job.timeSlot}</span>
-            </div>
-          )}
-        </div>
-
-        {/* Services List */}
-        {Array.isArray(job.requestedServices) && job.requestedServices.length > 0 && (
-          <div className="space-y-1.5 pt-1">
-            <span className="text-[10px] uppercase font-bold text-slate-400 block">
-              Requested Services ({job.requestedServices.length})
+          {svc.finalPriceSnapshot != null && (
+            <span className="font-mono text-slate-900 font-bold text-xs shrink-0">
+              {formatCurrency(svc.finalPriceSnapshot)}
             </span>
-            <div className="space-y-1">
-              {job.requestedServices.map((svc, idx) => (
-                <div
-                  key={idx}
-                  className="flex items-center justify-between text-xs py-1 px-2.5 rounded-lg bg-slate-50 text-slate-700"
-                >
-                  <span className="font-medium truncate max-w-[200px]">
-                    {svc.serviceName || svc.name}
-                  </span>
-                  {svc.finalPrice != null && (
-                    <span className="font-mono text-slate-900 font-semibold text-[11px]">
-                      ₹{Number(svc.finalPrice).toLocaleString()}
-                    </span>
-                  )}
-                </div>
-              ))}
-            </div>
-          </div>
-        )}
+          )}
+        </div>
+      ))}
+
+    </div>
+
+    {totalAmount != null && (
+      <div className="flex items-center justify-between p-3 rounded-xl bg-slate-900 text-white">
+
+        <span className="text-xs font-semibold">
+          Total Service Amount
+        </span>
+
+        <span className="font-mono font-bold text-sm">
+          {formatCurrency(totalAmount)}
+        </span>
+
+      </div>
+    )}
+
+  </div>
+)}
 
         {/* Customer Notes */}
         {job.customerNotes && (
